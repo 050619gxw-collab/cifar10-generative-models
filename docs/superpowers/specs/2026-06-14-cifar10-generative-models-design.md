@@ -1,45 +1,39 @@
-# CIFAR-10 Generative Models Project Design
+# CIFAR-10 生成模型项目设计
 
-## 1. Project Goal
+## 1. 项目目标
 
-Build a portfolio-quality, reproducible comparison of two image generation
-approaches on CIFAR-10:
+本项目要把原先的课程复现代码整理成一个适合 GitHub 展示、可以复现实验结果的独立项目。项目核心是基于 CIFAR-10 数据集，对比两类图像生成方法：
 
-1. A UNet-based denoising diffusion probabilistic model (DDPM).
-2. A LLaMA-style autoregressive Transformer over image tokens.
+1. 基于 UNet 的去噪扩散概率模型，也就是 DDPM。
+2. 基于 LLaMA 风格解码器 Transformer 的图像自回归生成模型。
 
-The project should demonstrate model implementation, debugging, experiment
-design, GPU optimization, quantitative evaluation, testing, and open-source
-documentation. It must run on a single RTX 4060 Laptop GPU with 8 GB VRAM.
+项目需要展示的不只是“跑出了图片”，还要体现模型实现、问题定位、实验设计、显存优化、量化评估、自动测试和开源文档整理能力。默认配置必须能在单张 8GB 显存的 RTX 4060 Laptop GPU 上运行。
 
-The repository will clearly distinguish:
+仓库文档需要清楚区分三类内容：
 
-- upstream implementations and papers used as references;
-- the original course reproduction;
-- fixes, experiments, and engineering work completed in this project.
+- 参考过的上游实现、论文和资料；
+- 原始课程复现中的已有成果；
+- 本项目中完成的修复、实验改进和工程化整理。
 
-## 2. Success Criteria
+## 2. 完成标准
 
-The first public release is complete when:
+首个公开版本满足以下条件即可发布：
 
-- both models can train, resume, sample, and evaluate from documented commands;
-- default configurations run within 8 GB VRAM;
-- the autoregressive dataset preserves image boundaries and uses a dedicated
-  beginning-of-sequence token;
-- diffusion sampling uses the EMA model in evaluation mode;
-- both models have reproducible seeds and machine-readable configurations;
-- FID and KID are measured with the same evaluation pipeline;
-- README files report parameters, peak VRAM, throughput, generation speed, and
-  training time;
-- a small ablation demonstrates the effect of fixing autoregressive data
-  boundaries and the BOS token;
-- smoke tests and GitHub Actions pass;
-- the Git repository excludes datasets, checkpoints, complete logs, caches,
-  old report drafts, and the existing archive.
+- 两个模型都能通过文档命令完成训练、断点续训、采样和评估；
+- 默认配置能够在 8GB 显存内运行；
+- 自回归模型的数据集按图片组织样本，避免训练窗口跨越图片边界；
+- 自回归模型使用专用 BOS 起始 token，而不是把合法像素值当作起始符；
+- 扩散模型采样时使用 EMA 权重，并确保 EMA 模型处于 evaluation 模式；
+- 两个模型都支持固定随机种子和机器可读的配置文件；
+- FID 和 KID 使用统一评测流程计算；
+- README 中展示参数量、峰值显存、训练吞吐量、生成速度和训练时间；
+- 加入一个小型消融实验，展示修复自回归数据边界和 BOS token 的效果；
+- smoke test 和 GitHub Actions 能通过；
+- Git 仓库不提交数据集、检查点、完整日志、缓存、旧报告草稿和原始压缩包。
 
-## 3. Repository Scope
+## 3. 仓库范围
 
-The public repository will contain:
+公开仓库采用下面的结构：
 
 ```text
 cifar10-generative-models/
@@ -74,271 +68,232 @@ cifar10-generative-models/
 `-- docs/
 ```
 
-Only the three final reports will be retained in `reports/`. A small number of
-representative sample grids and plots will be retained in `assets/`.
+`reports/` 只保留三份最终版 PDF 报告。`assets/` 只保留少量有代表性的生成图、对比图和训练曲线，用于 README 展示。
 
-The following will not be committed:
+以下内容不进入 Git 提交：
 
-- CIFAR-10 data;
-- model checkpoints;
-- complete training outputs and TensorBoard event files;
-- Python caches and local environments;
-- `test_code.zip`;
-- the three earlier PDF drafts.
+- CIFAR-10 数据；
+- 模型检查点；
+- 完整训练输出和 TensorBoard event 文件；
+- Python 缓存和本地虚拟环境；
+- `test_code.zip`；
+- 三份早期 PDF 草稿。
 
-Checkpoints may be published later through GitHub Releases.
+模型权重后续可以单独通过 GitHub Releases 发布，不放进 Git 历史。
 
-## 4. Architecture
+## 4. 架构设计
 
-### 4.1 Configuration
+### 4.1 配置层
 
-YAML files will contain model, data, training, sampling, logging, and evaluation
-settings. Configurations will be validated before allocating the model or GPU.
-Resolved configurations will be copied into each run directory.
+所有模型、数据、训练、采样、日志和评估参数都写入 YAML 配置文件。脚本启动后先校验配置，再分配模型和 GPU 资源。每次实验会把最终解析后的配置复制到对应 run 目录，方便追溯结果。
 
-The scripts will accept a configuration path plus a small set of command-line
-overrides. This avoids duplicating training code for different experiments.
+训练脚本支持指定配置文件，也支持少量命令行覆盖参数。这样可以避免为了不同实验复制多份训练代码。
 
-### 4.2 DDPM Package
+### 4.2 DDPM 模块
 
-`src/ddpm/` will contain:
+`src/ddpm/` 包含以下内容：
 
-- sinusoidal timestep embeddings;
-- residual, attention, downsampling, and upsampling blocks;
-- the UNet noise predictor;
-- forward diffusion and epsilon-prediction loss;
-- DDPM sampling;
-- optional DDIM sampling for faster previews and evaluation;
-- an EMA helper with explicit train/evaluation state handling.
+- 正弦时间步编码；
+- 残差块、注意力块、下采样块和上采样块；
+- 用于预测噪声的 UNet；
+- 前向扩散过程和 epsilon 预测损失；
+- DDPM 采样；
+- 可选的 DDIM 采样，用于更快预览和评估；
+- EMA 工具，并显式处理 train/eval 状态。
 
-Training, sampling, and checkpoint I/O will be separate modules. The final and
-latest checkpoints will be saved even when the requested step count is not an
-exact multiple of the checkpoint interval.
+训练、采样和检查点读写拆成相对独立的模块。即使总训练步数不是保存间隔的整数倍，也要保存最终 checkpoint 和 latest checkpoint。
 
-### 4.3 Autoregressive Package
+### 4.3 自回归模块
 
-`src/autoregressive/` will contain:
+`src/autoregressive/` 包含以下内容：
 
-- RMSNorm;
-- rotary positional embeddings;
-- causal self-attention;
-- SwiGLU feed-forward blocks;
-- the LLaMA-style decoder-only Transformer;
-- temperature and top-k sampling.
+- RMSNorm；
+- RoPE 旋转位置编码；
+- causal self-attention；
+- SwiGLU 前馈网络；
+- LLaMA 风格 decoder-only Transformer；
+- temperature 和 top-k 采样。
 
-The project will describe this accurately as a "LLaMA-style Transformer", not
-as a complete reproduction of LLaMA 3. Grouped-query attention and KV caching
-are outside the first release unless required to meet generation-time goals.
+项目文档中会准确表述为“LLaMA 风格 Transformer”，而不是完整复现 LLaMA 3。GQA、KV Cache 等组件不作为首版必须内容，除非后续生成速度目标要求加入。
 
-### 4.4 Data Package
+### 4.4 数据模块
 
-`src/data/` will own CIFAR-10 downloading, transforms, serialization, and data
-loaders.
+`src/data/` 负责 CIFAR-10 下载、图像 transform、序列化和 DataLoader。
 
-For the autoregressive model:
+对自回归模型，默认数据格式如下：
 
-- every example corresponds to exactly one image;
-- a dedicated BOS token with ID 256 precedes the RGB values;
-- pixel values remain IDs 0 through 255;
-- the vocabulary size is 257;
-- the input is `[BOS, p0, ..., p766]`;
-- the target is `[p0, ..., p767]`;
-- BOS is discarded before reconstructing the generated image.
+- 每个训练样本严格对应一张图片；
+- 专用 BOS token 的 ID 是 256，放在 RGB 像素值之前；
+- 像素值仍然使用 0 到 255；
+- 词表大小为 257；
+- 输入为 `[BOS, p0, ..., p766]`；
+- 目标为 `[p0, ..., p767]`；
+- 生成图像时先丢弃 BOS，再恢复 RGB 图像。
 
-The fixed format prevents random windows from crossing image boundaries and
-prevents a real pixel value from being used as a start token.
+这个格式可以避免随机窗口跨越图片边界，也避免把真实像素值误用为起始 token。
 
-The legacy ablation will preserve the original continuous-stream behavior in
-an isolated dataset class. It will not be the default path.
+消融实验会保留原始连续像素流做法，但放在独立 dataset 类中，不作为默认路径。
 
-### 4.5 Evaluation Package
+### 4.5 评估模块
 
-`src/evaluation/` will provide one interface for:
+`src/evaluation/` 提供统一接口，计算和记录：
 
-- FID;
-- KID;
-- parameter count;
-- peak allocated VRAM;
-- training throughput;
-- sampling throughput and wall-clock time.
+- FID；
+- KID；
+- 参数量；
+- 峰值显存；
+- 训练吞吐量；
+- 采样吞吐量和生成耗时。
 
-Both models will use the same real CIFAR-10 reference split, image range,
-sample count, preprocessing, random seeds, and metric implementation.
+两个模型评估时使用同一套 CIFAR-10 真实参考 split、图像取值范围、生成样本数、预处理方式、随机种子和 metric 实现。
 
-## 5. Data and Execution Flow
+## 5. 数据与执行流程
 
-### 5.1 Training
+### 5.1 训练流程
 
-1. The script loads and validates YAML configuration.
-2. Global random seeds and deterministic settings are applied.
-3. The run directory and resolved configuration are created.
-4. CIFAR-10 and the selected model are initialized.
-5. Training uses AMP and TF32 where supported.
-6. Metrics, timing, and peak VRAM are recorded.
-7. Latest and best checkpoints are saved atomically.
-8. Training can resume from a complete checkpoint.
-9. A final checkpoint and sample grid are written on normal completion.
+1. 脚本读取并校验 YAML 配置。
+2. 设置全局随机种子和确定性选项。
+3. 创建 run 目录，并保存解析后的配置。
+4. 初始化 CIFAR-10 数据集和指定模型。
+5. 训练中优先使用 AMP 和 TF32。
+6. 记录 loss、耗时、吞吐量和峰值显存。
+7. 原子化保存 latest 和 best checkpoint。
+8. 支持从完整 checkpoint 断点续训。
+9. 正常结束时额外写入最终 checkpoint 和示例图。
 
-### 5.2 Sampling
+### 5.2 采样流程
 
-Sampling loads the model configuration embedded in the checkpoint rather than
-depending on manually repeated architecture arguments.
+采样脚本从 checkpoint 中读取模型配置，不依赖用户手动重复输入架构参数。
 
-DDPM sampling uses EMA weights and evaluation mode. Autoregressive sampling
-starts from BOS and removes it before image reconstruction.
+DDPM 采样使用 EMA 权重，并进入 evaluation 模式。自回归采样从 BOS 开始，恢复图片前丢弃 BOS。
 
-### 5.3 Evaluation
+### 5.3 评估流程
 
-Evaluation generates a fixed number of images into a temporary or ignored
-output directory, computes metrics, and writes a JSON result file. README
-tables and plots will be derived from these saved results rather than manually
-typed values.
+评估脚本生成固定数量的图片，写入临时目录或被 `.gitignore` 忽略的输出目录，然后计算指标并保存 JSON 结果。README 中的表格和曲线应由这些结果文件整理得到，避免手工填数。
 
-## 6. RTX 4060 8 GB Strategy
+## 6. RTX 4060 8GB 适配策略
 
-The default local settings will use:
+本地默认配置使用：
 
-- CUDA AMP;
-- TF32 matrix multiplication;
-- `optimizer.zero_grad(set_to_none=True)`;
-- fused AdamW where supported;
-- configurable gradient accumulation;
-- conservative data-loader worker defaults for Windows;
-- explicit peak-memory reporting.
+- CUDA AMP；
+- TF32 矩阵乘法；
+- `optimizer.zero_grad(set_to_none=True)`；
+- 支持时使用 fused AdamW；
+- 可配置 gradient accumulation；
+- 对 Windows 更保守的 DataLoader worker 默认值；
+- 显式记录峰值显存。
 
-Measured prototype throughput on the target laptop:
+在目标 RTX 4060 Laptop GPU 上做过的原型吞吐量测试如下：
 
-| Workload | Prototype setting | Measured training estimate |
+| 任务 | 原型配置 | 训练时间估计 |
 | --- | --- | --- |
-| DDPM | batch 128, AMP | about 2.4 hours for 40k training steps |
-| DDPM previews | 64 images, 1000 DDPM steps | about 31 seconds per preview |
-| LLaMA-style AR | batch 32, BF16 | about 3.2 hours for 50k steps |
+| DDPM | batch 128, AMP | 40k 训练 step 约 2.4 小时 |
+| DDPM 预览采样 | 64 张图，1000 个 DDPM 采样步 | 每次预览约 31 秒 |
+| LLaMA 风格 AR | batch 32, BF16 | 50k step 约 3.2 小时 |
 
-End-to-end targets include loading, checkpointing, previews, and evaluation:
+考虑数据加载、保存、预览采样和评估后的端到端目标为：
 
-- DDPM baseline: approximately 3 to 4 hours;
-- autoregressive baseline: approximately 4 to 5 hours;
-- extended runs: up to 24 hours per model.
+- DDPM 基线：约 3 到 4 小时；
+- 自回归基线：约 4 到 5 小时；
+- 延长训练：每个模型最多 24 小时。
 
-Batch 32 is the default autoregressive batch size because the measured batch
-64 configuration has lower throughput on this GPU.
+自回归模型默认使用 batch 32，因为实测 batch 64 在这张 GPU 上吞吐量更低。
 
-Cloud training is optional. The total cloud budget is capped at approximately
-100 CNY and will be used only for extended training or ablation runs after the
-local smoke tests pass.
+云端训练是可选项，总预算控制在约 100 元人民币以内。只有本地 smoke test 通过后，才考虑把云端资源用于延长训练或消融实验。
 
-## 7. Experiment Plan
+## 7. 实验计划
 
-### 7.1 Baselines
+### 7.1 基线实验
 
-Train one corrected DDPM baseline and one corrected autoregressive baseline.
-Record:
+训练一个修复后的 DDPM 基线和一个修复后的自回归基线。记录：
 
-- final and best validation losses where applicable;
-- FID and KID;
-- parameter count;
-- peak VRAM;
-- training throughput;
-- total training time;
-- generation time.
+- 最终 loss 和 best validation loss，如果该模型有验证 loss；
+- FID 和 KID；
+- 参数量；
+- 峰值显存；
+- 训练吞吐量；
+- 总训练时间；
+- 生成耗时。
 
-### 7.2 Required Ablation
+### 7.2 必做消融实验
 
-Compare the autoregressive data pipelines:
+比较两种自回归数据流程：
 
-1. Legacy continuous pixel stream with random windows and pixel value 127 as
-   the generation prefix.
-2. Image-aligned samples with a dedicated BOS token.
+1. 原始连续像素流：随机窗口可能跨越图片边界，并使用像素值 127 作为生成前缀。
+2. 修复后的按图对齐样本：每张图独立成样本，并使用专用 BOS token。
 
-The models should otherwise use matching architecture, optimization, token
-budget, and evaluation settings. The ablation may use shorter runs than the
-final baseline but must use the same step count for both variants.
+两组实验应尽量保持模型结构、优化器、token budget 和评估设置一致。消融实验可以比最终基线训练更短，但两个消融配置必须使用相同 step 数。
 
-### 7.3 Optional Extension
+### 7.3 可选扩展实验
 
-If time remains, compare DDPM sampling with DDIM at several sampling-step
-counts. This extension is lower priority than the required autoregressive
-ablation and the common evaluation pipeline.
+如果时间允许，可以比较 DDPM 与 DDIM 在不同采样步数下的效果和速度。这个扩展优先级低于自回归消融和统一评估流程。
 
-## 8. Reliability and Error Handling
+## 8. 可靠性与错误处理
 
-The scripts will fail early with actionable messages for:
+脚本需要在以下情况提前报错，并给出可执行的提示：
 
-- missing or invalid configuration values;
-- incompatible image and sequence sizes;
-- unavailable checkpoints;
-- checkpoint/model configuration mismatches;
-- unsupported devices or precision modes;
-- missing metric dependencies.
+- 配置缺失或配置值不合法；
+- 图像尺寸和序列长度不兼容；
+- checkpoint 不存在；
+- checkpoint 中的模型配置与当前配置不匹配；
+- 当前设备或精度模式不支持；
+- 缺少 metric 依赖。
 
-CUDA out-of-memory errors will report the active batch size and suggest a
-smaller batch or gradient accumulation. Interrupted runs will retain the most
-recent complete checkpoint.
+如果出现 CUDA out-of-memory，需要输出当前 batch size，并建议降低 batch 或使用 gradient accumulation。训练被中断时，保留最近一次完整写入的 checkpoint。
 
-## 9. Testing
+## 9. 测试设计
 
-CPU-friendly tests will cover:
+测试应尽量 CPU 友好，覆盖：
 
-- UNet input/output shape;
-- diffusion coefficient extraction and loss shape;
-- each supported diffusion prediction mode;
-- causal attention behavior;
-- RoPE shape and device movement;
-- one-image-per-example autoregressive data alignment;
-- BOS input and target alignment;
-- BOS removal during image reconstruction;
-- checkpoint save/load round trips;
-- one or two optimizer steps for each model;
-- configuration validation.
+- UNet 输入输出形状；
+- 扩散系数提取和 loss 形状；
+- 扩散模型支持的各类预测模式；
+- causal attention 行为；
+- RoPE 的形状和设备迁移；
+- 自回归 dataset 是否一张图对应一个样本；
+- BOS 输入和目标序列是否对齐；
+- 恢复图片时是否正确移除 BOS；
+- checkpoint 保存和加载；
+- 每个模型一两个 optimizer step；
+- 配置校验。
 
-GitHub Actions will run tests and basic static checks without downloading full
-training data or requiring a GPU.
+GitHub Actions 只运行基础测试和静态检查，不下载完整训练数据，也不要求 GPU。
 
-Before each full run, a local smoke configuration will train and sample for a
-few steps on a small dataset subset.
+每次完整训练前，先用本地 smoke 配置在小数据子集上训练和采样几步，确认代码路径可用。
 
-## 10. Documentation and Portfolio Presentation
+## 10. 文档与作品集展示
 
-`README.md` will be the concise English landing page. `README_zh.md` will
-provide a fuller Chinese explanation.
+`README.md` 作为简洁的英文项目主页。`README_zh.md` 提供更完整的中文说明。
 
-The landing page will include:
+主页需要包含：
 
-- project motivation and task definition;
-- a side-by-side sample comparison;
-- architecture and data-flow diagrams;
-- quantitative result tables;
-- 8 GB GPU training cost;
-- exact reproduction commands;
-- a section titled "My Contributions";
-- limitations and future work;
-- references and attribution.
+- 项目动机和任务定义；
+- 两个模型的生成结果对比；
+- 架构图和数据流图；
+- 量化结果表；
+- 8GB GPU 训练成本；
+- 完整复现命令；
+- “My Contributions” 或 “我的工作” 部分；
+- 局限性和后续方向；
+- 参考来源和致谢。
 
-The contribution section will explicitly describe the boundary-aware
-autoregressive dataset, dedicated BOS token, corrected EMA sampling, unified
-evaluation, 8 GB optimization, tests, and experiment analysis.
+贡献部分要明确写出：边界对齐的自回归数据集、专用 BOS token、修复 EMA 采样、统一评估、8GB 显存优化、测试覆盖和实验分析。这些内容是项目体现个人能力的重点。
 
-## 11. Attribution and License
+## 11. 引用与许可证
 
-The codebase will preserve required notices from upstream projects and link to
-the referenced DDPM implementation, nanoGPT, minGPT, and relevant papers.
-Copied or adapted modules will be identified in file headers or documentation.
+代码需要保留上游项目要求的声明，并链接参考过的 DDPM 实现、nanoGPT、minGPT 和相关论文。复制或改写自上游的模块，要在文件头或文档中说明来源。
 
-The repository license will only be selected after checking compatibility with
-the upstream source licenses. MIT is preferred if all inherited code permits
-it.
+最终许可证需要在检查上游许可证兼容性后确定。如果所有继承代码都允许，优先使用 MIT License。
 
-## 12. Delivery Stages
+## 12. 交付阶段
 
-1. Repository cleanup and public project structure.
-2. Shared configuration and utility layer.
-3. DDPM migration, fixes, tests, and smoke run.
-4. Autoregressive migration, data fixes, tests, and smoke run.
-5. Unified sampling and evaluation.
-6. Local baseline training.
-7. Required ablation, using cloud compute only if useful.
-8. Result plots, final reports, README files, and GitHub release preparation.
+1. 清理仓库并建立公开项目结构。
+2. 建立共享配置和通用工具层。
+3. 迁移 DDPM，修复问题，补充测试并完成 smoke run。
+4. 迁移自回归模型，修复数据问题，补充测试并完成 smoke run。
+5. 建立统一采样和评估流程。
+6. 本地训练两个基线模型。
+7. 完成必做消融实验，只在确实有价值时使用云端算力。
+8. 整理结果图、最终报告、README 和 GitHub 发布材料。
 
-The first release does not require a web application, pretrained weight hosting,
-distributed training, or a large model. Those additions would distract from
-the reproducible comparison and are intentionally out of scope.
+首版不需要 Web 应用、在线权重托管、分布式训练或更大的模型。这些内容会分散项目重点，因此明确排除在首版范围之外。
