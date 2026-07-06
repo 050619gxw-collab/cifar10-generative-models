@@ -25,10 +25,15 @@ Unet/stats/
 Unet/.cph/
 LLaMA/out*/
 LLaMA/generated_images/
+LLaMA/generated_images_fixed*/
 LLaMA/data/cifar10/*.bin
 LLaMA/data/cifar10/meta.pkl
 LLaMA/data/cifar-10-batches-py/
 LLaMA/data/cifar10/data/
+LLaMA/data/cifar10_fixed/*.bin
+LLaMA/data/cifar10_fixed/meta.pkl
+LLaMA/data/*_smoke/
+LLaMA/data/_raw/
 
 # Large model files
 *.pt

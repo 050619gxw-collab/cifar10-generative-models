@@ -23,13 +23,31 @@
 - 它便于对比后续 fixed pipeline 的改进效果；
 - 直接修复 BOS 和数据边界会导致旧 checkpoint 不兼容，需要重新训练。
 
-## 4. 后续 fixed pipeline 计划
+## 4. 已新增的 fixed pipeline
 
-后续版本会新增 fixed pipeline：
+fixed pipeline 已经作为独立路径加入，不会影响 legacy checkpoint：
+
+- 数据准备：`LLaMA/data/cifar10_fixed/prepare.py`
+- 训练脚本：`LLaMA/train_fixed.py`
+- 训练配置：`LLaMA/config/train_cifar_llama_fixed.py`
+- 采样脚本：`LLaMA/sample_image_fixed.py`
+- 输出目录：`LLaMA/out-cifar-llama-fixed/`
+- 采样目录：`LLaMA/generated_images_fixed/`
+
+fixed pipeline 的格式如下：
 
 1. 每张图片独立构造一个训练样本。
-2. 使用专用 BOS token。
+2. 使用专用 BOS token，ID 为 `256`。
 3. 输入序列为 `[BOS, p0, ..., p766]`。
 4. 目标序列为 `[p0, ..., p767]`。
-5. 词表大小改为 `257`。
-6. 重训模型，并与 legacy pipeline 做相同 step 数的对比实验。
+5. 词表大小为 `257`。
+6. 需要重新训练，不能加载 legacy checkpoint。
+
+## 5. 建议对比实验
+
+后续可以用相同训练步数对比两条路径：
+
+1. legacy pipeline：`train.py + config/train_cifar_llama.py`
+2. fixed pipeline：`train_fixed.py + config/train_cifar_llama_fixed.py`
+
+对比指标可以包括 validation loss、生成图观感、训练时间和采样时间。这样能清楚展示 fixed pipeline 对实验定义的修正价值。
