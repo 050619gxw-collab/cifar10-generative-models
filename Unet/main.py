@@ -155,7 +155,7 @@ def train():
     # 训练开始
     with trange(FLAGS.total_steps, dynamic_ncols=True) as pbar:
         for step in pbar:
-            
+
             optim.zero_grad()
             # 获取一个batch的真实图片
             x_0 = next(datalooper).to(device)

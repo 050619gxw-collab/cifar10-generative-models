@@ -49,17 +49,17 @@ class LLaMAAttention(nn.Module):
         self.head_dim = config.n_embd // config.n_head
         self.n_head = config.n_head
         self.n_embd = config.n_embd
-        
+
         # key, query, value projections
         self.wq = nn.Linear(config.n_embd, config.n_embd, bias=False)
         self.wk = nn.Linear(config.n_embd, config.n_embd, bias=False)
         self.wv = nn.Linear(config.n_embd, config.n_embd, bias=False)
         self.wo = nn.Linear(config.n_embd, config.n_embd, bias=False)
-        
+
         # regularization
         self.attn_dropout = nn.Dropout(config.dropout)
         self.resid_dropout = nn.Dropout(config.dropout)
-        
+
         # flash attention support
         self.flash = hasattr(torch.nn.functional, 'scaled_dot_product_attention')
 
@@ -90,8 +90,8 @@ class LLaMAAttention(nn.Module):
             att = att.masked_fill(torch.tril(torch.ones(T, T, device=x.device)) == 0, float('-inf'))
             att = F.softmax(att, dim=-1)
             att = self.attn_dropout(att)
-            y = att @ v 
-            
+            y = att @ v
+
         y = y.transpose(1, 2).contiguous().view(B, T, C)
         y = self.resid_dropout(self.wo(y))
         return y
@@ -100,8 +100,8 @@ class FeedForward(nn.Module):
     """ SwiGLU implementation """
     def __init__(self, config):
         super().__init__()
-        hidden_dim = 4 * config.n_embd 
-        hidden_dim = int(2 * hidden_dim / 3) 
+        hidden_dim = 4 * config.n_embd
+        hidden_dim = int(2 * hidden_dim / 3)
         # Round to multiple of 256 (optional, consistent with LLaMA)
         hidden_dim = 256 * ((hidden_dim + 256 - 1) // 256)
 
@@ -155,7 +155,7 @@ class GPT(nn.Module):
         self.freqs_cis = precompute_freqs_cis(
             config.n_embd // config.n_head, config.block_size * 2
         )
-        
+
         # Init weights
         self.apply(self._init_weights)
 
@@ -170,7 +170,7 @@ class GPT(nn.Module):
     def forward(self, idx, targets=None):
         device = idx.device
         b, t = idx.size()
-        
+
         # Grab RoPE frequencies for the current sequence length
         freqs_cis = self.freqs_cis[:t].to(device)
 
@@ -178,7 +178,7 @@ class GPT(nn.Module):
 
         for block in self.transformer.h:
             x = block(x, freqs_cis)
-        
+
         x = self.transformer.ln_f(x)
 
         if targets is not None:
@@ -215,18 +215,3 @@ class GPT(nn.Module):
             idx_next = torch.multinomial(probs, num_samples=1)
             idx = torch.cat((idx, idx_next), dim=1)
         return idx
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -8,11 +8,11 @@ from datetime import datetime
 
 
 out_dir = 'out-cifar-llama'
-total_samples = 64          
+total_samples = 64
 mini_batch_size = 4        # 16x16 的图序列很短，显存占用小，这里可以改大一点到 16 或 32
-img_size = 16               
+img_size = 16
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
-scale_factor = 2            # 放大倍数：2倍 
+scale_factor = 2            # 放大倍数：2倍
 
 
 
@@ -37,7 +37,7 @@ os.makedirs(generation_output_dir, exist_ok=True)
 print(f"生成的图像将保存在: {generation_output_dir}")
 
 total_len = img_size * img_size * 3
-all_generated_tokens = [] 
+all_generated_tokens = []
 
 print(f"准备生成 {total_samples} 张 16x16 的图像...")
 
@@ -48,14 +48,14 @@ with torch.no_grad():
         start_idx = b * mini_batch_size
         end_idx = min(start_idx + mini_batch_size, total_samples)
         current_batch_size = end_idx - start_idx
-        
+
         print(f"正在生成第 {b+1}/{num_batches} 批...")
-        
+
         start_token = torch.full((current_batch_size, 1), 127, dtype=torch.long, device=device)
-        
-       
+
+
         batch_gen = model.generate(start_token, max_new_tokens=total_len - 1, temperature=1.0, top_k=200)
-        
+
         all_generated_tokens.append(batch_gen.cpu())
         torch.cuda.empty_cache()
 

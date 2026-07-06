@@ -18,7 +18,7 @@ class GaussianDiffusionTrainer(nn.Module):
         # 这里的register_buffer的作用是代表这个参数不需要梯度
         self.register_buffer(
             'betas', torch.linspace(beta_1, beta_T, T).double())
-        
+
         alphas = 1. - self.betas
         alphas_bar = torch.cumprod(alphas, dim=0)
 
@@ -72,7 +72,7 @@ class GaussianDiffusionSampler(nn.Module):
         self.register_buffer(
             'posterior_var',
             self.betas * (1. - alphas_bar_prev) / (1. - alphas_bar))
-        # 
+        #
         self.register_buffer(
             'posterior_log_var_clipped',
             torch.log(

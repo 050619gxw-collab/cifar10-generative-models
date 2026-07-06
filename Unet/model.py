@@ -138,7 +138,7 @@ class ResBlock(nn.Module):
             self.shortcut = nn.Conv2d(in_ch, out_ch, 1, stride=1, padding=0)
         else:
             self.shortcut = nn.Identity()
-        # 可选择是否使用注意力 
+        # 可选择是否使用注意力
         if attn:
             self.attn = AttnBlock(out_ch)
         else:
@@ -162,7 +162,7 @@ class ResBlock(nn.Module):
         h = self.attn(h)
         return h
 
-# 
+#
 class UNet(nn.Module):
     def __init__(self, T, ch, ch_mult, attn, num_res_blocks, dropout):
         super().__init__()
@@ -175,7 +175,7 @@ class UNet(nn.Module):
         self.downblocks = nn.ModuleList()
         chs = [ch]  # 记录每一层的通道数，后来的拼接要用
         now_ch = ch
-        
+
         for i, mult in enumerate(ch_mult):
             out_ch = ch * mult
             # 每一层堆叠num_res_blocks个ResBlock
