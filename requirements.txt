@@ -1,0 +1,9 @@
+absl-py>=2.0
+numpy>=1.24
+Pillow>=10.0
+scipy>=1.10
+tensorboardX>=2.6
+torch>=2.1
+torchvision>=0.16
+tqdm>=4.66
+

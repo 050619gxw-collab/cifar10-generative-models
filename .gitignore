@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environments
+.venv/
+venv/
+env/
+
+# Datasets and generated training artifacts
+/data/
+/checkpoints/
+/outputs/
+/runs/
+/wandb/
+
+# Existing experiment outputs
+Unet/data/
+Unet/logs/
+Unet/stats/
+Unet/.cph/
+LLaMA/out*/
+LLaMA/generated_images/
+LLaMA/data/cifar10/*.bin
+LLaMA/data/cifar10/meta.pkl
+LLaMA/data/cifar-10-batches-py/
+LLaMA/data/cifar10/data/
+
+# Large model files
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Archives and local drafts
+test_code.zip
+/*.pdf
+!reports/
+!reports/*.pdf
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
